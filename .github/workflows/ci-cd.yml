@@ -1,0 +1,72 @@
+name: Build, verify and publish GitOps portfolio
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "k8s/overlays/prod/kustomization.yaml"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/omendi-atlan/gitops-portfolio
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container
+        run: docker build --tag gitops-portfolio:test .
+      - name: Start container
+        run: docker run --detach --name portfolio --publish 8080:8080 gitops-portfolio:test
+      - name: Wait for health endpoint
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8080/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs portfolio
+          exit 1
+      - name: Verify portfolio content
+        run: |
+          curl --fail --silent http://127.0.0.1:8080/ | grep -q "Mongezi Mahlangu"
+          curl --fail --silent http://127.0.0.1:8080/ | grep -q "Cloud Engineering"
+      - name: Clean up
+        if: always()
+        run: docker rm --force portfolio || true
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+      - name: Update GitOps desired state
+        run: |
+          sed -i "s/newTag: .*/newTag: ${GITHUB_SHA}/" k8s/overlays/prod/kustomization.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/overlays/prod/kustomization.yaml
+          git commit -m "chore(gitops): deploy image ${GITHUB_SHA}" || exit 0
+          git push
