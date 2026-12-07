@@ -7,6 +7,9 @@ on:
       - "k8s/overlays/prod/kustomization.yaml"
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -37,6 +40,22 @@ jobs:
         run: |
           curl --fail --silent http://127.0.0.1:8080/ | grep -q "Mongezi Mahlangu"
           curl --fail --silent http://127.0.0.1:8080/ | grep -q "Cloud Engineering"
+      - name: Render production Kubernetes manifests
+        run: |
+          docker run --rm \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            registry.k8s.io/kustomize/kustomize:v5.7.1 \
+            build k8s/overlays/prod > /tmp/rendered-manifests.yaml
+      - name: Verify rendered resources and immutable image reference
+        run: |
+          grep -q "^kind: Deployment$" /tmp/rendered-manifests.yaml
+          grep -q "^kind: Service$" /tmp/rendered-manifests.yaml
+          grep -q "image: ${IMAGE_NAME}:" /tmp/rendered-manifests.yaml
+          if grep -Eq "image: .+:latest([[:space:]]|$)" /tmp/rendered-manifests.yaml; then
+            echo "Mutable :latest image tags are not permitted."
+            exit 1
+          fi
       - name: Clean up
         if: always()
         run: docker rm --force portfolio || true
