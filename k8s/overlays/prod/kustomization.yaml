@@ -6,4 +6,4 @@ resources:
 images:
   - name: ghcr.io/omendi-atlan/gitops-portfolio
     newName: ghcr.io/omendi-atlan/gitops-portfolio
-    newTag: da97d07d8f56a4e2ab50a3d368eab5943506a349
+    newTag: 4e7f43d8bb7b62474d2bf7e24c6185b6128017e8
