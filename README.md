@@ -2,6 +2,20 @@
 
 A static, containerised engineering portfolio demonstrating a GitOps delivery path with Docker, GitHub Actions, GitHub Container Registry (GHCR), Kubernetes, Kustomize and Argo CD.
 
+## See the portfolio
+
+These images were captured from the actual static website served from this branch with Playwright Chromium.
+
+![Portfolio homepage showing the engineering identity and hero presentation](assets/screenshots/portfolio-homepage.png)
+
+*Homepage and full-page presentation.*
+
+![Selected engineering projects section from the actual portfolio website](assets/screenshots/portfolio-selected-work.png)
+
+*Selected work section, captured from the rendered project list.*
+
+See [visual evidence provenance and reproduction](docs/VISUAL_EVIDENCE.md). Website screenshots demonstrate the presentation layer only; they do not establish a live Kubernetes deployment or Argo CD reconciliation.
+
 > **Maintenance:** Last reviewed 7 December 2026. CI runs on pull requests, pushes to `main`, weekly schedule and manual dispatch. Dependabot checks GitHub Actions and Docker dependencies weekly.
 
 ## Architecture
